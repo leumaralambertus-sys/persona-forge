@@ -7,6 +7,7 @@
 <title>PERSONA FORGE</title>
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#0B1020;color:#F2EEE3;font-family:system-ui,sans-serif;font-size:15px;line-height:1.5}
@@ -35,6 +36,16 @@ nav{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:re
 nav button{background:none;border-radius:0;color:#A9B1C4;font-size:12px;font-weight:400;min-height:64px}
 nav button.aktif{color:#D4AF5A;font-weight:700}
 .entri{border-top:1px solid #26304A;padding-top:8px;white-space:pre-wrap;overflow-wrap:anywhere}
+.tumpuk{display:flex;flex-direction:column;gap:12px}
+.topik{text-align:left;padding:16px;background:#141B2E;color:#F2EEE3;border:1px solid #26304A}
+.topik small{display:block;color:#A9B1C4;font-weight:400}
+details{background:#141B2E;border:1px solid #26304A;border-radius:16px;padding:0 16px}
+summary{cursor:pointer;font-weight:700;color:#D4AF5A;padding:14px 0}
+details>div{display:flex;flex-direction:column;gap:10px;padding-bottom:16px}
+ul{margin:0;padding-left:20px}
+.pilih{text-align:left;padding:12px}
+.pilih.dipilih{border-color:#D4AF5A}
+select{font:inherit;border-radius:12px;min-height:48px;width:100%;background:#0B1020;color:#F2EEE3;border:1px solid #26304A;padding:8px}
 </style>
 </head>
 <body>
@@ -85,8 +96,18 @@ nav button.aktif{color:#D4AF5A;font-weight:700}
     <div class="kartu"><div class="judul" id="namaTab"></div><div>Belum tersedia. Bagian ini dibuat pada tahap berikutnya.</div></div>
   </section>
 
+  <section data-tab="Mastery" hidden>
+    <div id="daftarTopik" class="tumpuk"></div>
+    <div id="halamanTopik" class="tumpuk" hidden></div>
+  </section>
+
   <section data-tab="Saya" hidden>
     <div class="kartu"><div id="namaSaya"></div><button class="garis" id="keluar">Keluar</button></div>
+    <div class="kartu" style="margin-top:12px">
+      <div class="judul">PASANG DI LAYAR HP</div>
+      <button id="pasang" hidden>Pasang aplikasi</button>
+      <div class="kecil" id="caraPasang">Android: buka alamat ini di Chrome, ketuk menu ⋮, lalu pilih "Instal aplikasi" atau "Tambahkan ke layar utama".</div>
+    </div>
   </section>
 
   <nav aria-label="Menu utama"></nav>
@@ -94,6 +115,7 @@ nav button.aktif{color:#D4AF5A;font-weight:700}
 
 <div id="pesan" role="status" hidden></div>
 
+<script src="materi.js"></script>
 <script>
 const CLIENT_ID = '163935552904-d7nei4slttmlq16q0feec5bot14ob2eo.apps.googleusercontent.com';
 const TANTANGAN = [
@@ -165,6 +187,7 @@ async function muat(){
 }
 
 function gambar(d){
+  nilaiTopik = d.mastery || {}; gambarDaftar();
   $('salam').textContent = 'Halo, ' + d.nama; $('namaSaya').textContent = d.nama;
   const fase = d.hari <= 30 ? 'Fase 1: Penguasaan Diri' : d.hari <= 60 ? 'Fase 2: Memimpin Orang' : 'Fase 3: Wibawa & Kepemimpinan';
   $('fase').textContent = fase + ' · Hari ' + d.hari + ' / 90';
@@ -184,9 +207,10 @@ function gambar(d){
 
 function buka(nama){
   document.querySelectorAll('[data-tab]').forEach(s => {
-    const cocok = s.dataset.tab === nama || (s.dataset.tab === 'lain' && !['Beranda','Saya'].includes(nama));
+    const cocok = s.dataset.tab === nama || (s.dataset.tab === 'lain' && !['Beranda','Mastery','Saya'].includes(nama));
     s.hidden = !cocok; if (s.dataset.tab === 'Beranda') s.style.display = cocok ? 'flex' : 'none';
   });
+  if (nama === 'Mastery') tutupTopik();
   $('namaTab').textContent = nama.toUpperCase();
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('aktif', b.textContent === nama));
 }
@@ -217,6 +241,88 @@ $('simpanUrl').onclick = () => {
   simpanan.isi('pf_url', u); tampilMasuk();
 };
 $('gantiUrl').onclick = () => { simpanan.isi('pf_url',''); tampilMasuk(); };
+
+/* ---------- Mastery ---------- */
+let nilaiTopik = {};
+const KRITERIA = ['Pemahaman','Kendali emosi','Pengambilan keputusan','Komunikasi','Penilaian profesional','Konsistensi'];
+function el(tag, teks, kelas){ const e = document.createElement(tag); if (teks) e.textContent = teks; if (kelas) e.className = kelas; return e; }
+function daftar(butir){ const u = el('ul'); butir.forEach(b => u.append(el('li', b))); return u; }
+function bagian(judul, ...isi){ const d = el('details'), w = el('div'); w.append(...isi); d.append(el('summary', judul), w); return d; }
+const rata = n => (n.reduce((a,b) => a+b, 0) / n.length).toFixed(1).replace('.', ',');
+
+function gambarDaftar(){
+  const selesai = MATERI.filter(m => nilaiTopik[m.id]).length;
+  const kepala = el('div', '', 'kartu');
+  kepala.append(el('div','THE ART OF PERSONAL MASTERY','judul'), el('div', selesai + ' dari ' + MATERI.length + ' topik tersedia sudah dinilai'));
+  $('daftarTopik').replaceChildren(kepala, ...MATERI.map((m,i) => {
+    const b = el('button', (i+1) + '. ' + m.judul, 'topik');
+    b.append(el('small', nilaiTopik[m.id] ? '✓ Selesai · rata-rata ' + rata(nilaiTopik[m.id]) + ' / 5' : m.waktu + ' · belum selesai'));
+    b.onclick = () => bukaTopik(m); return b;
+  }), el('div','12 topik lainnya belum tersedia.','kecil'));
+}
+
+function tutupTopik(){ $('halamanTopik').hidden = true; $('daftarTopik').hidden = false; }
+addEventListener('popstate', tutupTopik);
+
+function bukaTopik(m){
+  const kembali = el('button','← Daftar topik','garis');
+  kembali.onclick = () => history.back();
+
+  const hasil = el('div','','kartu emas'); hasil.hidden = true;
+  const pilihan = m.pilihan.map(([teks, akibat], i) => {
+    const b = el('button', String.fromCharCode(65+i) + '. ' + teks, 'garis pilih');
+    b.onclick = () => { pilihan.forEach(p => p.classList.toggle('dipilih', p === b)); hasil.textContent = akibat; hasil.hidden = false; };
+    return b;
+  });
+
+  const catatan = el('textarea'); catatan.rows = 3; catatan.maxLength = 1800; catatan.setAttribute('aria-label','Jawaban refleksi'); catatan.placeholder = 'Jawaban saya...';
+  const simpanRef = el('button','Simpan refleksi ke jurnal'); let idRef = '';
+  catatan.oninput = () => idRef = '';
+  simpanRef.onclick = () => kerjakan(simpanRef, async () => {
+    const isi = catatan.value.trim();
+    if (!isi) throw new Error('Refleksi masih kosong.');
+    if (!idRef) idRef = Date.now() + '-' + Math.random().toString(36).slice(2,10);
+    gambar(await api({ aksi:'jurnal', token:simpanan.ambil('pf_token'), id:idRef, isi:'[' + m.judul + '] ' + isi }));
+    catatan.value = ''; idRef = ''; pesan('Refleksi tersimpan di jurnal.');
+  });
+
+  const lama = nilaiTopik[m.id] || [];
+  const isian = KRITERIA.map((k,i) => {
+    const s = el('select'); s.setAttribute('aria-label', k);
+    ['Pilih 1–5','1 - Masih sangat lemah','2 - Perlu latihan','3 - Cukup','4 - Baik','5 - Konsisten'].forEach((t,v) => { const o = el('option', t); o.value = v || ''; s.append(o); });
+    s.value = lama[i] || ''; return s;
+  });
+  const baris = []; isian.forEach((s,i) => baris.push(el('div', KRITERIA[i], 'kecil'), s));
+  const simpanNilai = el('button','Simpan nilai & tandai selesai');
+  simpanNilai.onclick = () => kerjakan(simpanNilai, async () => {
+    const nilai = isian.map(s => Number(s.value));
+    if (nilai.some(n => !n)) throw new Error('Isi keenam penilaian dulu.');
+    gambar(await api({ aksi:'nilai', token:simpanan.ambil('pf_token'), topik:m.id, nilai }));
+    pesan('Tersimpan. Topik ditandai selesai.');
+  });
+
+  const c = m.contoh;
+  const kalimat = [['Profesional',c.profesional],['Tegas',c.tegas],['Diplomatis',c.diplomatis],['Singkat',c.singkat],['Di bawah tekanan',c.tekanan]]
+    .map(([n,t]) => { const d = el('div'); d.append(el('div', n, 'kecil'), el('div', t)); return d; });
+
+  $('halamanTopik').replaceChildren(kembali, el('h1', m.judul), el('div', 'Estimasi ' + m.waktu, 'kecil'), daftar(m.tujuan),
+    bagian('1. Memahami', ...m.memahami.map(t => el('div', t))),
+    bagian('2. Psikologi manusia', daftar(m.psikologi)),
+    bagian('3. Pendekatan strategis', daftar(m.strategi)),
+    bagian('4. Lakukan & hindari', el('b','Lakukan'), daftar(m.lakukan), el('b','Hindari'), daftar(m.hindari)),
+    bagian('5. Komunikasi praktis', ...kalimat, el('b','Latihan hari ini'), el('div', m.latihan)),
+    bagian('6. Simulasi nyata', el('div', m.skenario), ...pilihan, hasil, el('b', m.refleksi), catatan, simpanRef),
+    bagian('7. Evaluasi diri', el('div','Ini indikator perkembangan pribadi, bukan diagnosis.','kecil'), ...baris, simpanNilai));
+  $('daftarTopik').hidden = true; $('halamanTopik').hidden = false;
+  history.pushState({ topik:m.id }, ''); scrollTo(0,0);
+}
+
+/* ---------- Pasang di layar HP ---------- */
+let ajakanPasang;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); ajakanPasang = e; $('pasang').hidden = false; });
+addEventListener('appinstalled', () => { $('pasang').hidden = true; $('caraPasang').textContent = 'Aplikasi sudah terpasang.'; });
+$('pasang').onclick = async () => { if (!ajakanPasang) return; ajakanPasang.prompt(); await ajakanPasang.userChoice; ajakanPasang = null; $('pasang').hidden = true; };
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
 function mulai(){
   if (simpanan.ambil('pf_token') && URL_SAH.test(simpanan.ambil('pf_url')))
