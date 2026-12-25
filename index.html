@@ -4,81 +4,227 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0B1020">
-<title>PERSONA FORGE - Tes Sambungan</title>
+<title>PERSONA FORGE</title>
 <link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#0B1020;color:#F2EEE3;font-family:system-ui,sans-serif}
-main{max-width:440px;margin:0 auto;padding:24px 18px;display:flex;flex-direction:column;gap:14px}
-img{width:160px;height:160px;border-radius:28px;align-self:center}
-h1{margin:0;text-align:center;font-family:Georgia,serif;color:#D4AF5A;font-size:22px}
-p{margin:0;text-align:center;color:#A9B1C4;font-size:14px}
-label{font-size:13px;color:#A9B1C4}
-input,button{width:100%;min-height:48px;border-radius:12px;font-size:15px;padding:0 12px}
-input{margin-top:6px;background:#141B2E;color:#F2EEE3;border:1px solid #26304A}
-button{background:#D4AF5A;color:#0B1020;border:0;font-weight:700}
-button:disabled{opacity:.5}
-#hasil{background:#141B2E;border-radius:14px;padding:14px;font-size:14px;line-height:1.7;white-space:pre-line;overflow-wrap:anywhere}
+body{margin:0;background:#0B1020;color:#F2EEE3;font-family:system-ui,sans-serif;font-size:15px;line-height:1.5}
+main{max-width:520px;margin:0 auto;padding:20px 16px 96px;display:flex;flex-direction:column;gap:12px}
+[hidden]{display:none!important}
+h1{margin:0;font-family:Georgia,serif;color:#D4AF5A;font-size:21px}
+.pusat{align-items:center;text-align:center}
+.logo{width:180px;height:180px}
+header{display:flex;align-items:center;gap:12px}
+header img{width:60px;height:60px}
+.kecil{font-size:13px;color:#A9B1C4}
+.kartu{background:#141B2E;border:1px solid #26304A;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:8px}
+.emas{border-color:#D4AF5A}
+.judul{font-size:12px;font-weight:700;color:#D4AF5A}
+.dua{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.angka{font-size:24px;font-weight:700}
+.bar{height:8px;border-radius:4px;background:#26304A;overflow:hidden}
+.bar div{height:8px;background:#D4AF5A}
+input,textarea,button{font:inherit;border-radius:12px;min-height:48px;width:100%}
+input,textarea{background:#0B1020;color:#F2EEE3;border:1px solid #26304A;padding:12px}
+button{background:#D4AF5A;color:#0B1020;border:0;font-weight:700;cursor:pointer}
+button:disabled{opacity:.55;cursor:default}
+button.garis{background:transparent;color:#F2EEE3;border:1px solid #26304A;font-weight:500}
+#pesan{position:fixed;left:16px;right:16px;bottom:84px;max-width:488px;margin:0 auto;background:#26304A;border:1px solid #D4AF5A;border-radius:12px;padding:12px;text-align:center}
+nav{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(5,1fr);background:#10162A;border-top:1px solid #26304A}
+nav button{background:none;border-radius:0;color:#A9B1C4;font-size:12px;font-weight:400;min-height:64px}
+nav button.aktif{color:#D4AF5A;font-weight:700}
+.entri{border-top:1px solid #26304A;padding-top:8px;white-space:pre-wrap;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
-<main>
-  <img src="icon-512.png" alt="Logo Persona Forge">
-  <h1>PERSONA FORGE</h1>
-  <p>Tes sambungan ke Google Apps Script</p>
-  <label>Tempel URL Web App (berakhiran /exec)
-    <input id="url" type="url" autocomplete="off" placeholder="https://script.google.com/macros/s/.../exec">
-  </label>
-  <button id="tes">Tes sambungan</button>
-  <div id="hasil" role="status">Belum dites.</div>
-</main>
-<script>
-const $ = id => document.getElementById(id);
-const KUNCI = 'pf_url';
-try { $('url').value = localStorage.getItem(KUNCI) || ''; } catch (e) {}
 
-async function panggil(url, opsi) {
-  const batas = new AbortController();
-  const t = setTimeout(() => batas.abort(), 20000);
+<main id="layarMasuk" class="pusat" hidden>
+  <img class="logo" src="icon-512.png" alt="Logo Persona Forge">
+  <h1>PERSONA FORGE</h1>
+  <div class="kecil">Master Yourself Before You Lead Others.</div>
+  <div id="atur" class="kartu" style="width:100%" hidden>
+    <label class="kecil" for="url">Tempel URL Web App (berakhiran /exec), cukup satu kali</label>
+    <input id="url" type="url" autocomplete="off">
+    <button id="simpanUrl">Simpan</button>
+  </div>
+  <div id="tombolGoogle"></div>
+  <button id="gantiUrl" class="garis" hidden>Ganti URL server</button>
+</main>
+
+<main id="layarApp" hidden>
+  <header>
+    <img src="icon-512.png" alt="">
+    <div><div class="kecil" id="salam"></div><h1>PERSONA FORGE</h1></div>
+  </header>
+
+  <section data-tab="Beranda" style="display:flex;flex-direction:column;gap:12px">
+    <div class="kartu">
+      <div id="fase"></div>
+      <div class="bar"><div id="batang" style="width:0"></div></div>
+      <div class="kecil" id="progres"></div>
+    </div>
+    <div class="kartu emas">
+      <div class="judul">TANTANGAN HARI INI</div>
+      <div id="tantangan" style="font-size:18px;font-weight:600"></div>
+      <button id="selesai">Tandai selesai</button>
+    </div>
+    <div class="dua">
+      <div class="kartu"><div class="kecil">Beruntun</div><div class="angka" id="runtun"></div></div>
+      <div class="kartu"><div class="kecil">Selesai</div><div class="angka" id="jumlah"></div></div>
+    </div>
+    <div class="kartu">
+      <label class="judul" for="catatan">JURNAL REFLEKSI</label>
+      <textarea id="catatan" rows="3" maxlength="2000" placeholder="Apa yang saya pelajari hari ini?"></textarea>
+      <button id="simpan">Simpan catatan</button>
+      <div id="riwayat"></div>
+    </div>
+  </section>
+
+  <section data-tab="lain" hidden>
+    <div class="kartu"><div class="judul" id="namaTab"></div><div>Belum tersedia. Bagian ini dibuat pada tahap berikutnya.</div></div>
+  </section>
+
+  <section data-tab="Saya" hidden>
+    <div class="kartu"><div id="namaSaya"></div><button class="garis" id="keluar">Keluar</button></div>
+  </section>
+
+  <nav aria-label="Menu utama"></nav>
+</main>
+
+<div id="pesan" role="status" hidden></div>
+
+<script>
+const CLIENT_ID = '163935552904-d7nei4slttmlq16q0feec5bot14ob2eo.apps.googleusercontent.com';
+const TANTANGAN = [
+ 'Dengarkan sampai selesai sebelum menjawab.','Tepati satu janji kecil tepat waktu.','Tegur perilakunya, bukan orangnya.','Puji satu hasil kerja secara spesifik.','Jeda 5 detik sebelum membalas kritik.',
+ 'Jelaskan alasan di balik satu instruksi.','Sampaikan koreksi secara pribadi.','Akui satu kesalahan tanpa mencari alasan.','Datang 10 menit lebih awal.','Tanyakan pendapat anggota yang paling pendiam.',
+ 'Katakan "tidak" dengan sopan dan jelas.','Selesaikan satu pekerjaan yang ditunda.','Bicara lebih pelan saat suasana tegang.','Berikan standar yang bisa diukur.','Jangan membicarakan orang yang tidak hadir.',
+ 'Periksa fakta sebelum menyimpulkan.','Beri contoh langsung untuk satu standar.','Terapkan aturan yang sama kepada semua orang.','Ucapkan terima kasih setelah jam sibuk.','Tulis pemicu emosi Anda hari ini.',
+ 'Delegasikan satu tugas dengan batas waktu.','Tindak lanjuti satu hal yang pernah Anda janjikan.','Minta satu masukan tentang cara Anda memimpin.','Kurangi ponsel saat orang berbicara.','Putuskan satu hal yang tertunda.',
+ 'Bela anggota tim secara adil.','Catat satu pelajaran dari konflik.','Tetap tenang saat rencana berubah.','Bantu satu orang berkembang hari ini.','Tinjau 30 hari: apa yang berubah pada diri Anda?'];
+const MENU = ['Beranda','Belajar','Mastery','Refleksi','Saya'];
+const $ = id => document.getElementById(id);
+const simpanan = {
+  ambil(k){ try { return localStorage.getItem(k) || ''; } catch(e) { return this['_'+k] || ''; } },
+  isi(k,v){ this['_'+k] = v; try { localStorage.setItem(k,v); } catch(e) {} }
+};
+const URL_SAH = /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/;
+let jedaPesan, idJurnal = '';
+
+function pesan(teks){
+  $('pesan').textContent = teks; $('pesan').hidden = !teks;
+  clearTimeout(jedaPesan);
+  if (teks) jedaPesan = setTimeout(() => $('pesan').hidden = true, 6000);
+}
+
+async function api(data){
+  const batas = new AbortController(), t = setTimeout(() => batas.abort(), 30000);
   try {
-    const r = await fetch(url, Object.assign({ signal: batas.signal, redirect: 'follow' }, opsi));
-    if (!r.ok) throw new Error('Server menjawab kode ' + r.status);
-    const teks = await r.text();
-    try { return JSON.parse(teks); }
-    catch (e) { throw new Error('Jawaban bukan data. Cek akses deployment: harus "Siapa saja".'); }
+    const r = await fetch(simpanan.ambil('pf_url'), { method:'POST', redirect:'follow', signal:batas.signal,
+      headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify(data) });
+    const h = await r.json();
+    if (!h.ok) { if (h.kode === 'SESI') { simpanan.isi('pf_token',''); tampilMasuk(); } throw new Error(h.pesan); }
+    return h;
+  } catch (e) {
+    if (e.name === 'AbortError' || e instanceof TypeError || e instanceof SyntaxError)
+      throw new Error('Tidak bisa menghubungi server. Cek internet lalu coba lagi.');
+    throw e;
   } finally { clearTimeout(t); }
 }
 
-$('tes').onclick = async () => {
-  const url = $('url').value.trim();
-  const hasil = $('hasil');
-  if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url)) {
-    hasil.textContent = '❌ URL belum benar. Harus diawali https://script.google.com/macros/s/ dan diakhiri /exec';
-    return;
-  }
-  try { localStorage.setItem(KUNCI, url); } catch (e) {}
-  $('tes').disabled = true;
-  const baris = [];
-  const tulis = s => { baris.push(s); hasil.textContent = baris.join('\n'); };
-  hasil.textContent = 'Sedang dites...';
-  try {
-    const g = await panggil(url);
-    if (!g.ok) throw new Error(g.pesan || 'Ditolak');
-    tulis('✅ Tes 1 (baca) berhasil');
-    const kode = 'PF' + Date.now();
-    const p = await panggil(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ aksi: 'ping', kode: kode })
-    });
-    if (!p.ok || p.kode !== kode) throw new Error(p.pesan || 'Jawaban tidak cocok');
-    tulis('✅ Tes 2 (kirim) berhasil');
-    tulis('\nSAMBUNGAN SIAP. Kirim tangkapan layar ini ke Claude.');
-  } catch (err) {
-    const sebab = err.name === 'AbortError' ? 'Waktu habis (20 detik).' : err.message;
-    tulis('❌ Gagal: ' + sebab + '\nKirim tangkapan layar ini ke Claude.');
-  } finally { $('tes').disabled = false; }
+async function kerjakan(tombol, fn){
+  tombol.disabled = true; pesan('Memproses...');
+  try { await fn(); } catch (e) { tombol.disabled = false; pesan(e.message); return; }
+  tombol.disabled = false;
+}
+
+function tampilMasuk(){
+  $('layarApp').hidden = true; $('layarMasuk').hidden = false;
+  const ada = URL_SAH.test(simpanan.ambil('pf_url'));
+  $('atur').hidden = ada; $('gantiUrl').hidden = !ada; $('tombolGoogle').hidden = !ada;
+  if (ada) pasangTombolGoogle();
+}
+
+function pasangTombolGoogle(){
+  if (!window.google || !google.accounts) return;
+  google.accounts.id.initialize({ client_id: CLIENT_ID, callback: async res => {
+    pesan('Memeriksa akun...');
+    try {
+      const h = await api({ aksi:'login', idToken:res.credential });
+      simpanan.isi('pf_token', h.token); await muat();
+    } catch (e) { pesan(e.message); }
+  }});
+  google.accounts.id.renderButton($('tombolGoogle'), { theme:'filled_black', size:'large', shape:'pill', text:'signin_with' });
+}
+
+async function muat(){
+  pesan('Memuat data...');
+  gambar(await api({ aksi:'dashboard', token:simpanan.ambil('pf_token') }));
+  $('layarMasuk').hidden = true; $('layarApp').hidden = false; pesan('');
+}
+
+function gambar(d){
+  $('salam').textContent = 'Halo, ' + d.nama; $('namaSaya').textContent = d.nama;
+  const fase = d.hari <= 30 ? 'Fase 1: Penguasaan Diri' : d.hari <= 60 ? 'Fase 2: Memimpin Orang' : 'Fase 3: Wibawa & Kepemimpinan';
+  $('fase').textContent = fase + ' · Hari ' + d.hari + ' / 90';
+  $('batang').style.width = (d.jumlahSelesai / 90 * 100) + '%';
+  $('progres').textContent = d.jumlahSelesai + ' dari 90 hari selesai';
+  const t = TANTANGAN[d.hari - 1];
+  $('tantangan').textContent = t || 'Materi fase ini belum tersedia.';
+  $('selesai').disabled = d.sudahHariIni || !t;
+  $('selesai').textContent = d.sudahHariIni ? 'Sudah selesai hari ini' : 'Tandai selesai';
+  $('runtun').textContent = d.runtun + ' hari';
+  $('jumlah').textContent = d.jumlahSelesai + ' hari';
+  $('riwayat').replaceChildren(...(d.jurnal.length ? d.jurnal : [{tanggal:'', isi:'Belum ada catatan.'}]).map(j => {
+    const el = document.createElement('div'); el.className = 'entri';
+    el.textContent = (j.tanggal ? j.tanggal + '\n' : '') + j.isi; return el;
+  }));
+}
+
+function buka(nama){
+  document.querySelectorAll('[data-tab]').forEach(s => {
+    const cocok = s.dataset.tab === nama || (s.dataset.tab === 'lain' && !['Beranda','Saya'].includes(nama));
+    s.hidden = !cocok; if (s.dataset.tab === 'Beranda') s.style.display = cocok ? 'flex' : 'none';
+  });
+  $('namaTab').textContent = nama.toUpperCase();
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('aktif', b.textContent === nama));
+}
+
+MENU.forEach(n => { const b = document.createElement('button'); b.textContent = n; b.onclick = () => buka(n); document.querySelector('nav').append(b); });
+buka('Beranda');
+
+$('selesai').onclick = async () => {
+  $('selesai').disabled = true; pesan('Menyimpan...');
+  try { gambar(await api({ aksi:'selesai', token:simpanan.ambil('pf_token') })); pesan('Tersimpan.'); }
+  catch (e) { $('selesai').disabled = false; pesan(e.message); }
 };
+$('catatan').oninput = () => idJurnal = '';
+$('simpan').onclick = () => kerjakan($('simpan'), async () => {
+  const isi = $('catatan').value.trim();
+  if (!isi) throw new Error('Catatan masih kosong.');
+  if (!idJurnal) idJurnal = Date.now() + '-' + Math.random().toString(36).slice(2,10);
+  gambar(await api({ aksi:'jurnal', token:simpanan.ambil('pf_token'), id:idJurnal, isi }));
+  $('catatan').value = ''; idJurnal = ''; pesan('Catatan tersimpan.');
+});
+$('keluar').onclick = () => kerjakan($('keluar'), async () => {
+  await api({ aksi:'keluar', token:simpanan.ambil('pf_token') });
+  simpanan.isi('pf_token',''); buka('Beranda'); tampilMasuk(); pesan('Anda sudah keluar.');
+});
+$('simpanUrl').onclick = () => {
+  const u = $('url').value.trim();
+  if (!URL_SAH.test(u)) return pesan('URL belum benar. Harus diakhiri /exec');
+  simpanan.isi('pf_url', u); tampilMasuk();
+};
+$('gantiUrl').onclick = () => { simpanan.isi('pf_url',''); tampilMasuk(); };
+
+function mulai(){
+  if (simpanan.ambil('pf_token') && URL_SAH.test(simpanan.ambil('pf_url')))
+    muat().catch(e => { tampilMasuk(); pesan(e.message); });
+  else tampilMasuk();
+}
+mulai();
 </script>
+<script src="https://accounts.google.com/gsi/client" async onload="if(!document.getElementById('layarMasuk').hidden)tampilMasuk()" onerror="pesan('Tombol Google gagal dimuat. Cek internet.')"></script>
 </body>
 </html>
