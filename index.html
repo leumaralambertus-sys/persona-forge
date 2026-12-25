@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0B1020">
+<title>PERSONA FORGE - Tes Sambungan</title>
+<link rel="icon" href="icon-192.png">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0B1020;color:#F2EEE3;font-family:system-ui,sans-serif}
+main{max-width:440px;margin:0 auto;padding:24px 18px;display:flex;flex-direction:column;gap:14px}
+img{width:160px;height:160px;border-radius:28px;align-self:center}
+h1{margin:0;text-align:center;font-family:Georgia,serif;color:#D4AF5A;font-size:22px}
+p{margin:0;text-align:center;color:#A9B1C4;font-size:14px}
+label{font-size:13px;color:#A9B1C4}
+input,button{width:100%;min-height:48px;border-radius:12px;font-size:15px;padding:0 12px}
+input{margin-top:6px;background:#141B2E;color:#F2EEE3;border:1px solid #26304A}
+button{background:#D4AF5A;color:#0B1020;border:0;font-weight:700}
+button:disabled{opacity:.5}
+#hasil{background:#141B2E;border-radius:14px;padding:14px;font-size:14px;line-height:1.7;white-space:pre-line;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<main>
+  <img src="icon-512.png" alt="Logo Persona Forge">
+  <h1>PERSONA FORGE</h1>
+  <p>Tes sambungan ke Google Apps Script</p>
+  <label>Tempel URL Web App (berakhiran /exec)
+    <input id="url" type="url" autocomplete="off" placeholder="https://script.google.com/macros/s/.../exec">
+  </label>
+  <button id="tes">Tes sambungan</button>
+  <div id="hasil" role="status">Belum dites.</div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const KUNCI = 'pf_url';
+try { $('url').value = localStorage.getItem(KUNCI) || ''; } catch (e) {}
+
+async function panggil(url, opsi) {
+  const batas = new AbortController();
+  const t = setTimeout(() => batas.abort(), 20000);
+  try {
+    const r = await fetch(url, Object.assign({ signal: batas.signal, redirect: 'follow' }, opsi));
+    if (!r.ok) throw new Error('Server menjawab kode ' + r.status);
+    const teks = await r.text();
+    try { return JSON.parse(teks); }
+    catch (e) { throw new Error('Jawaban bukan data. Cek akses deployment: harus "Siapa saja".'); }
+  } finally { clearTimeout(t); }
+}
+
+$('tes').onclick = async () => {
+  const url = $('url').value.trim();
+  const hasil = $('hasil');
+  if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url)) {
+    hasil.textContent = '❌ URL belum benar. Harus diawali https://script.google.com/macros/s/ dan diakhiri /exec';
+    return;
+  }
+  try { localStorage.setItem(KUNCI, url); } catch (e) {}
+  $('tes').disabled = true;
+  const baris = [];
+  const tulis = s => { baris.push(s); hasil.textContent = baris.join('\n'); };
+  hasil.textContent = 'Sedang dites...';
+  try {
+    const g = await panggil(url);
+    if (!g.ok) throw new Error(g.pesan || 'Ditolak');
+    tulis('✅ Tes 1 (baca) berhasil');
+    const kode = 'PF' + Date.now();
+    const p = await panggil(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ aksi: 'ping', kode: kode })
+    });
+    if (!p.ok || p.kode !== kode) throw new Error(p.pesan || 'Jawaban tidak cocok');
+    tulis('✅ Tes 2 (kirim) berhasil');
+    tulis('\nSAMBUNGAN SIAP. Kirim tangkapan layar ini ke Claude.');
+  } catch (err) {
+    const sebab = err.name === 'AbortError' ? 'Waktu habis (20 detik).' : err.message;
+    tulis('❌ Gagal: ' + sebab + '\nKirim tangkapan layar ini ke Claude.');
+  } finally { $('tes').disabled = false; }
+};
+</script>
+</body>
+</html>
