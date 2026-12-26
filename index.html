@@ -46,6 +46,18 @@ ul{margin:0;padding-left:20px}
 .pilih{text-align:left;padding:12px}
 .pilih.dipilih{border-color:#D4AF5A}
 select{font:inherit;border-radius:12px;min-height:48px;width:100%;background:#0B1020;color:#F2EEE3;border:1px solid #26304A;padding:8px}
+.teks{white-space:pre-wrap;overflow-wrap:anywhere}
+h1{overflow-wrap:anywhere}
+#cetak{display:none}
+@media print{
+  @page{margin:15mm}
+  body{background:#fff;color:#000;font-size:12pt}
+  body>*{display:none!important}
+  #cetak{display:block!important;font-size:12pt}
+  table{width:100%;border-collapse:collapse}
+  th,td{border:1px solid #999;padding:4px;text-align:left;vertical-align:top;white-space:pre-wrap;overflow-wrap:anywhere}
+  th:nth-child(-n+2),td:nth-child(-n+2),th:nth-child(4),td:nth-child(4){white-space:nowrap}
+}
 </style>
 </head>
 <body>
@@ -80,6 +92,9 @@ select{font:inherit;border-radius:12px;min-height:48px;width:100%;background:#0B
       <div id="tantangan" style="font-size:18px;font-weight:600"></div>
       <button id="selesai">Tandai selesai</button>
     </div>
+    <div class="kartu" id="harian"></div>
+    <div class="kartu emas" id="tinjauan" hidden></div>
+    <div class="kartu"><div class="judul">LANGKAH BERIKUTNYA</div><div id="saran"></div><div class="kecil" id="skor"></div></div>
     <div class="dua">
       <div class="kartu"><div class="kecil">Beruntun</div><div class="angka" id="runtun"></div></div>
       <div class="kartu"><div class="kecil">Selesai</div><div class="angka" id="jumlah"></div></div>
@@ -92,8 +107,14 @@ select{font:inherit;border-radius:12px;min-height:48px;width:100%;background:#0B
     </div>
   </section>
 
-  <section data-tab="lain" hidden>
-    <div class="kartu"><div class="judul" id="namaTab"></div><div>Belum tersedia. Bagian ini dibuat pada tahap berikutnya.</div></div>
+  <section data-tab="Belajar" hidden>
+    <div id="daftarBelajar" class="tumpuk"></div>
+    <div id="detailBelajar" class="tumpuk" hidden></div>
+  </section>
+
+  <section data-tab="Refleksi" hidden>
+    <div id="daftarRefleksi" class="tumpuk"></div>
+    <div id="detailRefleksi" class="tumpuk" hidden></div>
   </section>
 
   <section data-tab="Mastery" hidden>
@@ -103,6 +124,11 @@ select{font:inherit;border-radius:12px;min-height:48px;width:100%;background:#0B
 
   <section data-tab="Saya" hidden>
     <div class="kartu"><div id="namaSaya"></div><button class="garis" id="keluar">Keluar</button></div>
+    <div class="kartu" style="margin-top:12px">
+      <div class="judul">PROGRAM 90 HARI</div>
+      <div class="kecil">Mulai lagi dari Hari 1. Catatan lama tetap disimpan.</div>
+      <button class="garis" id="ulang">Mulai ulang program</button>
+    </div>
     <div class="kartu" style="margin-top:12px">
       <div class="judul">PASANG DI LAYAR HP</div>
       <button id="pasang" hidden>Pasang aplikasi</button>
@@ -114,8 +140,12 @@ select{font:inherit;border-radius:12px;min-height:48px;width:100%;background:#0B
 </main>
 
 <div id="pesan" role="status" hidden></div>
+<div id="cetak"></div>
 
 <script src="materi.js"></script>
+<script src="materi2.js"></script>
+<script src="isi.js"></script>
+<script src="fitur.js"></script>
 <script>
 const CLIENT_ID = '163935552904-d7nei4slttmlq16q0feec5bot14ob2eo.apps.googleusercontent.com';
 const TANTANGAN = [
@@ -193,7 +223,8 @@ function gambar(d){
   $('fase').textContent = fase + ' · Hari ' + d.hari + ' / 90';
   $('batang').style.width = (d.jumlahSelesai / 90 * 100) + '%';
   $('progres').textContent = d.jumlahSelesai + ' dari 90 hari selesai';
-  const t = TANTANGAN[d.hari - 1];
+  const t = TANTANGAN.concat(TANTANGAN_LANJUT)[d.hari - 1];
+  gambarHarian(d);
   $('tantangan').textContent = t || 'Materi fase ini belum tersedia.';
   $('selesai').disabled = d.sudahHariIni || !t;
   $('selesai').textContent = d.sudahHariIni ? 'Sudah selesai hari ini' : 'Tandai selesai';
@@ -207,11 +238,10 @@ function gambar(d){
 
 function buka(nama){
   document.querySelectorAll('[data-tab]').forEach(s => {
-    const cocok = s.dataset.tab === nama || (s.dataset.tab === 'lain' && !['Beranda','Mastery','Saya'].includes(nama));
+    const cocok = s.dataset.tab === nama;
     s.hidden = !cocok; if (s.dataset.tab === 'Beranda') s.style.display = cocok ? 'flex' : 'none';
   });
-  if (nama === 'Mastery') tutupTopik();
-  $('namaTab').textContent = nama.toUpperCase();
+  tutupTopik(); tutupDetail();
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('aktif', b.textContent === nama));
 }
 
@@ -253,16 +283,16 @@ const rata = n => (n.reduce((a,b) => a+b, 0) / n.length).toFixed(1).replace('.',
 function gambarDaftar(){
   const selesai = MATERI.filter(m => nilaiTopik[m.id]).length;
   const kepala = el('div', '', 'kartu');
-  kepala.append(el('div','THE ART OF PERSONAL MASTERY','judul'), el('div', selesai + ' dari ' + MATERI.length + ' topik tersedia sudah dinilai'));
+  kepala.append(el('div','THE ART OF PERSONAL MASTERY','judul'), el('div', selesai + ' dari ' + MATERI.length + ' topik sudah dinilai'));
   $('daftarTopik').replaceChildren(kepala, ...MATERI.map((m,i) => {
     const b = el('button', (i+1) + '. ' + m.judul, 'topik');
     b.append(el('small', nilaiTopik[m.id] ? '✓ Selesai · rata-rata ' + rata(nilaiTopik[m.id]) + ' / 5' : m.waktu + ' · belum selesai'));
     b.onclick = () => bukaTopik(m); return b;
-  }), el('div','12 topik lainnya belum tersedia.','kecil'));
+  }));
 }
 
 function tutupTopik(){ $('halamanTopik').hidden = true; $('daftarTopik').hidden = false; }
-addEventListener('popstate', tutupTopik);
+addEventListener('popstate', () => { tutupTopik(); tutupDetail(); });
 
 function bukaTopik(m){
   const kembali = el('button','← Daftar topik','garis');
@@ -323,6 +353,12 @@ addEventListener('beforeinstallprompt', e => { e.preventDefault(); ajakanPasang 
 addEventListener('appinstalled', () => { $('pasang').hidden = true; $('caraPasang').textContent = 'Aplikasi sudah terpasang.'; });
 $('pasang').onclick = async () => { if (!ajakanPasang) return; ajakanPasang.prompt(); await ajakanPasang.userChoice; ajakanPasang = null; $('pasang').hidden = true; };
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+
+$('ulang').onclick = () => {
+  if (!confirm('Mulai ulang program 90 hari dari Hari 1? Catatan lama tetap disimpan.')) return;
+  kerjakan($('ulang'), async () => { gambar(await api({ aksi:'ulang', token:simpanan.ambil('pf_token') })); pesan('Program dimulai lagi dari Hari 1.'); });
+};
+gambarBelajar(); gambarRefleksi();
 
 function mulai(){
   if (simpanan.ambil('pf_token') && URL_SAH.test(simpanan.ambil('pf_url')))
